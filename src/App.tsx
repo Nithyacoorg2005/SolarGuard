@@ -14,6 +14,7 @@ import {
   X,
   LogOut,
   Info,
+  UserCircle,
 } from 'lucide-react';
 
 import { Dashboard } from '@/components/Dashboard';
@@ -23,6 +24,7 @@ import { InspectionDetails } from '@/components/InspectionDetails';
 import { ScheduleSettings } from '@/components/ScheduleSettings';
 import { NotificationStatus } from '@/components/NotificationStatus';
 import { AuthPage } from '@/components/AuthPage';
+import { ProfilePage } from '@/components/ProfilePage';
 
 import { useAuth } from '@/lib/authContext';
 import { isModelConnected } from '@/lib/modelAdapter';
@@ -39,6 +41,7 @@ type View =
   | 'history'
   | 'details'
   | 'schedule'
+  | 'profile'
   | 'about';
 
 
@@ -100,6 +103,49 @@ export default function App() {
     mobileNavOpen,
     setMobileNavOpen,
   ] = useState(false);
+
+  const [
+    profilePromptOpen,
+    setProfilePromptOpen,
+  ] = useState(false);
+
+
+  // ------------------------------------------------------------
+  // PROFILE COMPLETION PROMPT
+  // ------------------------------------------------------------
+
+  useEffect(() => {
+    if (!user) {
+      setProfilePromptOpen(false);
+      return;
+    }
+
+    const metadata = user.user_metadata ?? {};
+    const metadataName =
+      (typeof metadata.name === 'string' && metadata.name.trim())
+      || (typeof metadata.full_name === 'string' && metadata.full_name.trim());
+    const derivedName = user.email
+      ? user.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : '';
+    const name = metadataName || derivedName;
+    const country = typeof metadata.country === 'string' ? metadata.country.trim() : '';
+    const state = typeof metadata.state === 'string' ? metadata.state.trim() : '';
+    const city = typeof metadata.city === 'string' ? metadata.city.trim() : '';
+    const addressLine1 = typeof metadata.address_line1 === 'string' ? metadata.address_line1.trim() : '';
+    const postalCode = typeof metadata.postal_code === 'string' ? metadata.postal_code.trim() : '';
+    const contactNumber = typeof metadata.contact_number === 'string' ? metadata.contact_number.trim() : '';
+    const isComplete = Boolean(name && country && state && city && addressLine1 && postalCode && contactNumber);
+
+    if (isComplete) {
+      setProfilePromptOpen(false);
+      return;
+    }
+
+    const dismissalKey = `solarguard-profile-prompt-dismissed:${user.id}`;
+    if (window.localStorage.getItem(dismissalKey) !== 'true') {
+      setProfilePromptOpen(true);
+    }
+  }, [user]);
 
 
   // ------------------------------------------------------------
@@ -705,12 +751,42 @@ export default function App() {
     },
 
     {
+      id: 'profile' as View,
+      label: 'Profile',
+      icon: UserCircle,
+    },
+
+    {
       id: 'about' as View,
       label: 'About',
       icon: Info,
     },
 
   ];
+
+  const profileMetadata = user.user_metadata ?? {};
+  const profileName =
+    (typeof profileMetadata.name === 'string' && profileMetadata.name.trim())
+    || (typeof profileMetadata.full_name === 'string' && profileMetadata.full_name.trim())
+    || (user.email
+      ? user.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : '');
+  const profileCountry = typeof profileMetadata.country === 'string' ? profileMetadata.country.trim() : '';
+  const profileState = typeof profileMetadata.state === 'string' ? profileMetadata.state.trim() : '';
+  const profileCity = typeof profileMetadata.city === 'string' ? profileMetadata.city.trim() : '';
+  const profileAddressLine1 = typeof profileMetadata.address_line1 === 'string' ? profileMetadata.address_line1.trim() : '';
+  const profilePostalCode = typeof profileMetadata.postal_code === 'string' ? profileMetadata.postal_code.trim() : '';
+  const profileContact = typeof profileMetadata.contact_number === 'string' ? profileMetadata.contact_number.trim() : '';
+  const profileFields = [
+    { label: 'Full name', complete: Boolean(profileName) },
+    { label: 'Country', complete: Boolean(profileCountry) },
+    { label: 'State', complete: Boolean(profileState) },
+    { label: 'City', complete: Boolean(profileCity) },
+    { label: 'Address line', complete: Boolean(profileAddressLine1) },
+    { label: 'Postal code', complete: Boolean(profilePostalCode) },
+    { label: 'Contact number', complete: Boolean(profileContact) },
+  ];
+  const completedProfileFields = profileFields.filter((field) => field.complete).length;
 
 
   // ============================================================
@@ -827,15 +903,31 @@ export default function App() {
 
             <div className="flex items-center gap-3">
 
-              <div className="hidden lg:flex items-center gap-2 text-xs text-ink-400">
-
-                <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-
-                <span>
-                  {user.email}
-                </span>
-
-              </div>
+              <button
+                onClick={() =>
+                  navigate('profile')
+                }
+                className={`hidden md:flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors ${
+                  view === 'profile'
+                    ? 'bg-ink-100'
+                    : 'hover:bg-ink-100'
+                }`}
+                aria-label="Open profile"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-900 text-xs font-semibold text-white">
+                  {(typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim())
+                    ? user.user_metadata.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
+                    : 'U'}
+                </div>
+                <div className="hidden max-w-36 text-left lg:block">
+                  <p className="truncate text-xs font-semibold text-ink-700">
+                    {typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()
+                      ? user.user_metadata.name
+                      : 'My Account'}
+                  </p>
+                  <p className="truncate text-[10px] text-ink-400">{user.email}</p>
+                </div>
+              </button>
 
 
               <button
@@ -1194,6 +1286,17 @@ export default function App() {
 
 
           {/* ==================================================
+              PROFILE
+              ================================================== */}
+
+          {view === 'profile' && (
+
+            <ProfilePage />
+
+          )}
+
+
+          {/* ==================================================
               ABOUT
               ================================================== */}
 
@@ -1206,6 +1309,92 @@ export default function App() {
         </div>
 
       </main>
+
+      {profilePromptOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/40 px-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="profile-completion-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-ink-200/60 bg-white shadow-2xl animate-scale-in">
+            <div className="flex items-start justify-between border-b border-ink-100 px-6 py-5">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Account setup</p>
+                <h2 id="profile-completion-title" className="mt-1 text-xl font-semibold text-ink-900">
+                  Complete your profile
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  window.localStorage.setItem(`solarguard-profile-prompt-dismissed:${user.id}`, 'true');
+                  setProfilePromptOpen(false);
+                }}
+                className="rounded-lg p-1.5 text-ink-400 transition hover:bg-ink-100 hover:text-ink-700"
+                aria-label="Close profile reminder"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="px-6 py-5">
+              <p className="text-sm leading-relaxed text-ink-500">
+                Add a few details so SolarGuard can personalize your account and keep your contact information up to date.
+              </p>
+
+              <div className="mt-5 flex items-center justify-between text-xs">
+                <span className="font-medium text-ink-600">Profile progress</span>
+                <span className="text-ink-400">{completedProfileFields} of {profileFields.length} complete</span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink-100">
+                <div
+                  className="h-full rounded-full bg-amber-500 transition-all"
+                  style={{ width: `${(completedProfileFields / profileFields.length) * 100}%` }}
+                />
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {profileFields.map((field) => (
+                  <div
+                    key={field.label}
+                    className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                      field.complete
+                        ? 'border-green-200 bg-green-50 text-green-700'
+                        : 'border-ink-200 bg-ink-50 text-ink-500'
+                    }`}
+                  >
+                    {field.complete ? '✓ ' : '○ '}{field.label}
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.localStorage.setItem(`solarguard-profile-prompt-dismissed:${user.id}`, 'true');
+                    setProfilePromptOpen(false);
+                  }}
+                  className="rounded-lg px-4 py-2.5 text-sm font-medium text-ink-500 transition hover:bg-ink-100 hover:text-ink-900"
+                >
+                  Remind me later
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfilePromptOpen(false);
+                    navigate('profile');
+                  }}
+                  className="rounded-lg bg-ink-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-ink-800"
+                >
+                  Complete Profile
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
 
       {/* ======================================================

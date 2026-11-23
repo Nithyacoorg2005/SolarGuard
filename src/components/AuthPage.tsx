@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sun, Loader2, AlertCircle, Mail, Lock, ArrowRight } from 'lucide-react';
+import { Sun, Loader2, AlertCircle, Mail, Lock, ArrowRight, UserRound } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 
 export function AuthPage() {
@@ -7,6 +7,7 @@ export function AuthPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -24,7 +25,7 @@ export function AuthPage() {
     }
 
     if (mode === 'signup') {
-      const { error } = await signUp(email, password);
+      const { error } = await signUp(email, password, name);
       if (error) {
         setError(error);
       } else {
@@ -121,6 +122,23 @@ export function AuthPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4 animate-fade-in-delay">
+            {mode === 'signup' && (
+              <div>
+                <label className="text-xs font-medium text-ink-600 block mb-2">Full Name</label>
+                <div className="relative">
+                  <UserRound size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    className="w-full pl-10 pr-4 py-3 text-sm bg-white border border-ink-200 rounded-xl focus:outline-none focus:border-ink-900 focus:ring-1 focus:ring-ink-900 transition-colors"
+                    placeholder="Enter your full name"
+                  />
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="text-xs font-medium text-ink-600 block mb-2">Email Address</label>
               <div className="relative">
